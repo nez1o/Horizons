@@ -15,10 +15,6 @@ on:
         description: "Version in the package names (empty: the commit's short hash)"
         required: false
         default: ""
-  schedule:
-    - cron: "23 4 * * *"
-  pull_request:
-    paths-ignore: ["docs/**", "**.md", "tests/**", ".github/labeler.yml"]
 
 permissions:
   contents: read
@@ -130,9 +126,33 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # The iPhone/iPad player (tools/ios/README.md): an IPA with no game in it. The Windows package's acnh_prepare makes
+  # the game library for it (--platforms ios-arm64), tools/ios/add_game.py puts it in.
+  ios:
+    name: iOS arm64
+    needs: version
+    runs-on: macos-26  # Xcode 26: the iOS 26 SDK (Metal 4, nxnative's layer)
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NX_RELEASE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Tools
+        run: brew install ninja
+      - name: Package
+        run: tools/ios/package_ipa.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: private/release/ProjectHorizons-${{ env.VERSION }}-iOS.ipa
+          archive: false
+          if-no-files-found: error
+
   macos:
     name: macOS arm64
     needs: version
+    if: github.repository == 'ProjectHorizons/Horizons'  # the fork (nez1o) builds Windows and iOS only
     runs-on: macos-15  # GitHub dropped macos-14; Homebrew's libraries here need macOS 15 (checked by the package script)
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -170,6 +190,7 @@ jobs:
   linux:
     name: Linux x64
     needs: version
+    if: github.repository == 'ProjectHorizons/Horizons'  # the fork (nez1o) builds Windows and iOS only
     runs-on: ubuntu-22.04  # glibc 2.35: what the package runs on, and newer
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -238,6 +259,7 @@ jobs:
   android:
     name: Android arm64
     needs: version
+    if: github.repository == 'ProjectHorizons/Horizons'  # the fork (nez1o) builds Windows and iOS only
     runs-on: ubuntu-24.04  # the shader tool the APK carries is built on Linux (tools/android/build_android.sh)
     env:
       VERSION: ${{ needs.version.outputs.version }}
