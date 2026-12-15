@@ -131,7 +131,7 @@ jobs:
   ios:
     name: iOS arm64
     needs: version
-    runs-on: macos-15  # macos-26 runners are often out of capacity; the newest Xcode (26: iOS 26 SDK, Metal 4) is picked below
+    runs-on: macos-15-intel  # Apple Silicon runners (macos-15, macos-26) are often out of capacity; the newest Xcode (26: iOS 26 SDK, Metal 4) is picked below
     env:
       VERSION: ${{ needs.version.outputs.version }}
       NX_RELEASE_VERSION: ${{ needs.version.outputs.version }}
