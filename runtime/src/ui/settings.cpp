@@ -484,6 +484,9 @@ void toggle(const std::string& key, bool fallback, float width = 0) {
 }
 
 bool g_slider_held = false;  // a slider under the finger this frame: it takes the drag, the page does not scroll
+// "Side menus and HUD" (video.ui_edges) held or just changed: until then the card fades, so the game's UI it moves
+// shows through (ImGui::GetTime seconds).
+double g_peek_until = 0.0;
 
 
 bool slider_control(int& v, int lo, int hi, const char* fmt, float width) {
@@ -497,6 +500,7 @@ void slider(const std::string& key, int lo, int hi, int fallback, const char* fm
     g_row_key = key;
     int v = config_get_int(key, fallback);
     const bool changed = slider_control(v, lo, hi, fmt, width);
+    if (key == "video.ui_edges" && (changed || ImGui::IsItemActive())) g_peek_until = ImGui::GetTime() + 1.5;
     if (changed) {
         set_config(key, std::to_string(v));
         apply_live(key, std::to_string(v));
@@ -1936,7 +1940,9 @@ bool settings_draw(float scale, const ThemeFonts& fonts, float opening) {
     g_slider_held = false;  // set again by a slider still held (slider)
     // The game dimmed, the card over it sliding into place as the screen opens. On a wide screen the card keeps the
     // reference's 16:9.
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ds, rgb(20, 40, 60, 140));
+    // Not while the UI-edges slider is in use (g_peek_until): then the card fades too, the game's UI seen through it.
+    const bool peek = ImGui::GetTime() < g_peek_until;
+    if (!peek) ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ds, rgb(20, 40, 60, 140));
     const float margin = 12.0f * scale, remaining = 1.0f - opening;
     const float slide = 18.0f * scale * remaining * remaining * remaining;
     const float card_w = std::min(ds.x - margin * 2, (ds.y - margin * 2) * 16.0f / 9.0f);
@@ -1955,6 +1961,7 @@ bool settings_draw(float scale, const ThemeFonts& fonts, float opening) {
     for (const auto& c : colors) ImGui::PushStyleColor(ImGuiCol(c[0]), c[1]);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     bool open = true;
+    if (peek) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.15f);
     ImGui::Begin("##settings", nullptr,
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
@@ -2148,6 +2155,7 @@ bool settings_draw(float scale, const ThemeFonts& fonts, float opening) {
     if (g_must_quit) open = true;
     popup_last = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
     ImGui::End();
+    if (peek) ImGui::PopStyleVar();
     ImGui::PopStyleColor(int(std::size(colors)));
     return open;
 }

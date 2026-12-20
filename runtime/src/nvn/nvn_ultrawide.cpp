@@ -48,6 +48,9 @@ std::atomic<uint32_t> g_gen{0};           // the generation of g_current
 std::atomic<float> g_k{1.0f}, g_s{1.0f};  // g_current, read without the lock (draws)
 std::atomic<float> g_r{1.0f};
 std::atomic<float> g_wanted_k{1.0f};      // g_wanted.k: the frames the game records from now on
+// video.ui_edges / NX_UW_EDGE: how far the UI at the sides goes towards the window's edges, 0 (where 16:9 has it) to
+// 1 (at the edges); read live, every 50 ms (uw_update).
+std::atomic<float> g_ui_edge{1.0f};
 std::atomic<uint32_t> g_display_rows{0};  // the screen's rows when the scale was taken (0: unknown)
 
 bool env_is(const char* name, char value) {
@@ -184,6 +187,8 @@ void uw_update(uint64_t present) {
     uint64_t now = plat::monotonic_ns();
     if (now < next_check) return;
     next_check = now + 50'000'000;
+    const int edge = std::atoi(setting("NX_UW_EDGE", "video.ui_edges", "100").c_str());
+    g_ui_edge.store(float(std::clamp(edge, 0, 100)) / 100.0f, std::memory_order_relaxed);
     Scale w = wanted(present);
     if (w != last) {
         last = w, since = now;
@@ -721,7 +726,8 @@ bool fix_align(Pane* p, PaneFix& fix, const float* layout, float kx) {
     follow(p, p->size, fix.set, fix.base, nullptr);
     const float pm00 = std::fabs(p->parent->global_matrix[0][0]);
     const bool row = layout && pm00 > 1e-3f && fix.base[0] * pm00 > layout[0] * 0.75f;
-    const float add[2] = {row ? layout[0] * (kx - 1.0f) / pm00 : 0.0f, 0.0f};
+    const float edges = g_ui_edge.load(std::memory_order_relaxed);  // video.ui_edges
+    const float add[2] = {row && edges > 0.0f ? layout[0] * (kx - 1.0f) * edges / pm00 : 0.0f, 0.0f};
     const uint32_t before = bits_of(p->size[0]);
     if (add[0] != 0.0f || (fix.set[0] | fix.set[1])) follow(p, p->size, fix.set, fix.base, add, true);
     if (bits_of(p->size[0]) != before) reinterpret_cast<AlignPane*>(p)->dirty = 1;
@@ -737,8 +743,10 @@ bool fix_edge(Pane* p, PaneFix& fix, const float* layout, float kx, Edge edge) {
     float shift[2] = {0.0f, 0.0f};
     if (layout && std::fabs(pm[0][0]) > 1e-3f && std::fabs(pm[1][1]) > 1e-3f) {
         const float W = layout[0] * 0.5f;
-        if (edge || (std::fabs(gx) >= W * 0.88f && std::fabs(p->size[0] * pm[0][0]) < W * 0.6f))
-            shift[0] = std::copysign(W * (kx - 1.0f), edge == kLeft || edge == kRight ? float(edge) : gx) / pm[0][0];
+        const float edges = g_ui_edge.load(std::memory_order_relaxed);  // video.ui_edges (100%: at the edge)
+        if (edges > 0.0f && (edge || (std::fabs(gx) >= W * 0.88f && std::fabs(p->size[0] * pm[0][0]) < W * 0.6f)))
+            shift[0] = std::copysign(W * (kx - 1.0f) * edges, edge == kLeft || edge == kRight ? float(edge) : gx) /
+                       pm[0][0];
     }
     if (shift[0] != 0.0f || (fix.tset[0] | fix.tset[1])) follow(p, p->translate, fix.tset, fix.tbase, shift, true);
     if (shift[0] != 0.0f && traced("edge", p))

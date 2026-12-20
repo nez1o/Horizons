@@ -21,6 +21,7 @@ which can be edited by hand; environment variables override it.
 | `video.antialiasing` | `off`, `fxaa`, `smaa`, `ssaa15`, `ssaa2` | `NX_AA` |
 | `video.shadows` | `on`, `low`, `off` | `NX_SHADOWS` |
 | `video.aspect` | `16:9`, `auto`, `16:10`, `4:3`, `21:9`, `32:9`, any `W:H` | `NX_ULTRAWIDE` |
+| `video.ui_edges` | `0`..`100` (%, default `100`): how far the UI at the sides moves towards the window's edges on wider pictures | `NX_UW_EDGE` |
 | `video.gpu` | `auto`, `discrete`, `integrated` | `NX_GPU` |
 | `video.frame_rate` | `30`, `60` (60 needs a folder prepared with *Native 60 FPS*) | `NX_PRESENT_INTERVAL` |
 | `video.frame_gen` | `off`, `builtin`, `lsfg` | `NX_FRAMEGEN` |

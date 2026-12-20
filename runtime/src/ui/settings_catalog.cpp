@@ -134,6 +134,8 @@ std::vector<Setting> video_page() {
                 {"16:10", "16:10"}, {"4:3", "4:3"}, {"21:9", "21:9"}, {"32:9", "32:9"},
                 {"20:9", trf("video.aspect.phone", "20:9")}, {"19.5:9", trf("video.aspect.phone", "19.5:9")}};
     }));
+    // How far the UI at the sides moves towards the window's edges on a picture wider than 16:9 (read live)
+    v.push_back(slider("video.ui_edges", "video.ui_edges", "video.ui_edges.desc", 0, 100, "100", "%d%%"));
     v.push_back(special("picture_now"));  // what the two above give now: the 3D picture's rows and shape
     v.push_back(choice("video.mode", "video.mode", nullptr, "docked", [](Get) -> Choices {
         return {{"docked", console_text("video.render.docked")}, {"handheld", tr("video.render.handheld")}};
