@@ -28,9 +28,9 @@
 
 namespace nx {
 
-bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down);  // hle_hid.cpp
-bool mouse_right_down();                                                  // hle_hid.cpp
-void mod_mouse_request(bool hide, bool warp, float x, float y);           // hle_hid.cpp
+bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down, double& wheel);  // hle_hid.cpp
+bool mouse_right_down();                                                                 // hle_hid.cpp
+bool mod_capture_mouse(float& dx, float& dy, bool& left, bool& right);                   // hle_hid.cpp
 
 namespace {
 
@@ -174,16 +174,22 @@ size_t host_load_data(void*, const char* mod, char* text, size_t size) {
     return all.size();
 }
 
-int host_mouse(void*, float* x, float* y, uint64_t* moves, int* left, int* right) {
+int host_mouse(void*, float* x, float* y, uint64_t* moves, int* left, int* right, double* wheel) {
     bool down = false;
-    if (!mouse_point_exact(*x, *y, *moves, down)) return 0;
+    if (!mouse_point_exact(*x, *y, *moves, down, *wheel)) return 0;
 
     *left = down;
     *right = mouse_right_down();
     return 1;
 }
 
-void host_mouse_set(void*, int hide, int warp, float x, float y) { mod_mouse_request(hide, warp, x, y); }
+[[maybe_unused]] int host_capture_mouse(void*, float* dx, float* dy, int* left, int* right) {
+    bool l = false, r = false;
+    if (!mod_capture_mouse(*dx, *dy, l, r)) return 0;
+
+    *left = l, *right = r;
+    return 1;
+}
 
 // Whole or not at all: a new file, then in the old one's place
 void host_save_data(void*, const char* mod, const char* text, size_t size) {
@@ -318,7 +324,9 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
     host.load_data = host_load_data;
     host.save_data = host_save_data;
     host.mouse = host_mouse;
-    host.mouse_set = host_mouse_set;
+#ifdef _WIN32  // platform_sdl.cpp; the Mac and Linux windows do not capture it yet
+    host.capture_mouse = host_capture_mouse;
+#endif
     g_mods = mk_create(&host);
     for (const std::string& name : g_names) load_mod(name);
     std::thread(watch_files).detach();

@@ -439,9 +439,11 @@ float g_box[4] = {0, 0, 1, 1};
 Touch g_mouse;
 bool g_mouse_tap = false;  // pressed since the last sample: a click shorter than a frame still touches once
 bool g_mouse_right = false;  // the right button down over the picture (set_mouse_right)
-uint64_t g_hide_until = 0;  // the frame a mod's hidden pointer may stay hidden to (it asks each frame)
-bool g_warp = false;        // a mod asked for the pointer at (g_warp_x, g_warp_y) of the touch screen
-float g_warp_x = 0, g_warp_y = 0;
+// The mouse captured for a mod (game.captureMouse): asked for up to this frame; held by the window now; how far it moved
+// since the mod last asked, in the touch screen's pixels; its buttons
+uint64_t g_capture_until = 0;
+bool g_captured = false, g_captured_left = false, g_captured_right = false;
+float g_captured_x = 0, g_captured_y = 0;
 // The mouse's point on the touch screen, not rounded and each move however small (for mods: mouse_point_exact)
 float g_exact_x = 0, g_exact_y = 0;
 bool g_exact_seen = false;
@@ -452,6 +454,7 @@ struct Hover {
 };
 Hover g_hover;
 float g_wheel = 0;  // its wheel's notches since the last mouse_take_wheel, up positive
+double g_wheel_total = 0;  // all it ever turned (for mods: they see each notch, whoever takes it)
 uint64_t g_wheel_frame = 0;  // when the first of them came
 constexpr uint64_t kWheelFrames = 6;  // notches no list took by then are dropped: the next one to open stays still
 FingerQueue g_fingers{plat::monotonic_ns};  // Android's touches (plat::finger_down ...), in order
@@ -673,8 +676,9 @@ bool mouse_point(int32_t& x, int32_t& y, uint64_t& moves, bool& down) {
 }
 
 // mouse_point's, with the point not rounded to the touch screen's pixels nor kept still under 2 of them
-bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down) {
+bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down, double& wheel) {
     std::lock_guard lk(g_touch_lock);
+    wheel = g_wheel_total;
     moves = g_hover.moves;
     down = g_mouse.down;
     if (!g_exact_seen) return false;
@@ -683,11 +687,16 @@ bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down) {
     return true;
 }
 
-// A mod's ask (modkit's game.hideMouse / game.moveMouse): hidden this frame and the next two; moved to (x, y)
-void mod_mouse_request(bool hide, bool warp, float x, float y) {
+// A mod's ask (modkit's game.captureMouse), each frame: the mouse is its own for this frame and the next two. How far it
+// moved since the last ask and its buttons; false while the window has not (or cannot have) captured it
+bool mod_capture_mouse(float& dx, float& dy, bool& left, bool& right) {
     std::lock_guard lk(g_touch_lock);
-    if (hide) g_hide_until = g_frame + 2;
-    if (warp) g_warp = true, g_warp_x = x, g_warp_y = y;
+    g_capture_until = g_frame + 2;
+    if (!g_captured) return false;
+
+    dx = std::exchange(g_captured_x, 0.0f), dy = std::exchange(g_captured_y, 0.0f);
+    left = g_captured_left, right = g_captured_right;
+    return true;
 }
 
 bool mouse_right_down() {
@@ -889,6 +898,7 @@ void mouse_wheel(float notches) {
     std::lock_guard lk(g_touch_lock);
     if (g_wheel == 0 || g_wheel_frame + kWheelFrames < g_frame) g_wheel = 0, g_wheel_frame = g_frame;
     g_wheel += notches;
+    g_wheel_total += notches;
 }
 
 bool finger_down(float u, float v) {
@@ -928,19 +938,21 @@ void fingers_clear() {
     g_fingers.clear();
 }
 
-void take_mouse_request(bool& hide, bool& warp, float& u, float& v) {
+bool mouse_capture_wanted() {
     std::lock_guard lk(g_touch_lock);
-    hide = g_frame <= g_hide_until;
-    warp = std::exchange(g_warp, false);
-    if (!warp) return;
+    return g_frame <= g_capture_until;
+}
 
-    // touch_point the other way: the touch screen's 1280 x 720 are the 16:9 middle of the picture
-    const float k = nvn::uw_factor();
-    const float x = (g_warp_x - 640.0f) / (1280.0f * std::max(1.0f, k)) + 0.5f;
-    const float y = (g_warp_y - 360.0f) / (720.0f * std::max(1.0f, 1 / k)) + 0.5f;
-    g_exact_x = g_warp_x, g_exact_y = g_warp_y;  // (where the window's next sample puts it too)
-    u = g_box[0] + std::clamp(x, 0.0f, 0.9999f) * g_box[2];
-    v = g_box[1] + std::clamp(y, 0.0f, 0.9999f) * g_box[3];
+void set_mouse_captured(bool captured, float du, float dv, bool left, bool right) {
+    std::lock_guard lk(g_touch_lock);
+    if (!captured || !g_captured) g_captured_x = g_captured_y = 0;  // nothing left over for the next capture
+    g_captured = captured;
+    g_captured_left = captured && left, g_captured_right = captured && right;
+    if (!captured) return;
+
+    const float k = nvn::uw_factor();  // as touch_point
+    g_captured_x += du / g_box[2] * 1280 * std::max(1.0f, k);
+    g_captured_y += dv / g_box[3] * 720 * std::max(1.0f, 1 / k);
 }
 
 void set_picture_box(float x, float y, float w, float h) {
