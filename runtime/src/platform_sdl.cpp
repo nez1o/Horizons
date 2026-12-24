@@ -459,7 +459,14 @@ static void sample_input() {
         SDL_MouseButtonFlags mb = SDL_GetMouseState(&mx, &my);
         SDL_GetWindowSize(g_window, &ww, &wh);
         bool focus = SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS;
-        hide_mouse_for_pad(opt.hide_mouse && focus, pads_held, mx, my, mb);
+        bool mod_hide = false, warp = false;
+        float wu = 0, wv = 0;
+        nx::plat::take_mouse_request(mod_hide, warp, wu, wv);
+        if (warp && focus && !ui && ww > 0 && wh > 0) {
+            SDL_WarpMouseInWindow(g_window, wu * ww, wv * wh);
+            mx = wu * ww, my = wv * wh;
+        }
+        hide_mouse_for_pad(opt.hide_mouse && focus, pads_held, mx, my, mb, mod_hide && focus && !ui);
         nx::plat::set_mouse_touch(!ui && !nx::ui::ui_wants_mouse() && focus && (mb & SDL_BUTTON_LMASK) && ww > 0 && wh > 0, mx / float(ww), my / float(wh), !ui);
         nx::plat::set_mouse_right(!ui && !nx::ui::ui_wants_mouse() && focus && (mb & SDL_BUTTON_RMASK) && ww > 0 && wh > 0,
                                   mx / float(ww), my / float(wh));

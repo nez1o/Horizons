@@ -72,6 +72,13 @@ typedef struct mk_host {
     // load: its size, and up to `size` of it into `text`; 0: none
     size_t (*load_data)(void* ctx, const char* mod, char* text, size_t size);
     void (*save_data)(void* ctx, const char* mod, const char* text, size_t size);
+
+    // The mouse on the 1280 x 720 touch screen (past it on a wider or taller picture), not rounded: where it is;
+    // `moves` counts its hovering moves. 0: no point yet. May be null.
+    int (*mouse)(void* ctx, float* x, float* y, uint64_t* moves, int* left, int* right);
+    // The pointer hidden over the window for this frame and the next two (asked each frame to keep it); moved to (x, y)
+    // of the touch screen (`warp`). May be null.
+    void (*mouse_set)(void* ctx, int hide, int warp, float x, float y);
 } mk_host;
 
 MK_API mk_state* mk_create(const mk_host* host);  // copies *host, not what it points to

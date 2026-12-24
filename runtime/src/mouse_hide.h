@@ -16,13 +16,15 @@ inline uint64_t pad_held(const PadState& p) {
 
 // `held`: pad_held of the controllers, together. Only a new press or push hides the pointer, so a stick held (or one
 // that drifts past the dead zone) does not take it away again while the mouse is used.
-inline void hide_mouse_for_pad(bool enabled, uint64_t held, float mx, float my, SDL_MouseButtonFlags mb) {
+// `forced`: a mod asks for it hidden (the island editor's mouse keeps the game's hand as the pointer).
+inline void hide_mouse_for_pad(bool enabled, uint64_t held, float mx, float my, SDL_MouseButtonFlags mb,
+                               bool forced = false) {
     static bool hidden = false;
     static uint64_t last_held = 0;
     static float last_x = mx, last_y = my;
     const bool pressed = held & ~last_held, mouse = mx != last_x || my != last_y || mb;
     last_held = held, last_x = mx, last_y = my;
-    const bool hide = enabled && !mouse && (hidden || pressed);
+    const bool hide = forced || (enabled && !mouse && (hidden || pressed));
     if (hide == hidden) return;
     hidden = hide;
     if (hide) SDL_HideCursor();

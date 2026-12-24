@@ -28,6 +28,10 @@
 
 namespace nx {
 
+bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down);  // hle_hid.cpp
+bool mouse_right_down();                                                  // hle_hid.cpp
+void mod_mouse_request(bool hide, bool warp, float x, float y);           // hle_hid.cpp
+
 namespace {
 
 mk_state* g_mods = nullptr;
@@ -170,6 +174,17 @@ size_t host_load_data(void*, const char* mod, char* text, size_t size) {
     return all.size();
 }
 
+int host_mouse(void*, float* x, float* y, uint64_t* moves, int* left, int* right) {
+    bool down = false;
+    if (!mouse_point_exact(*x, *y, *moves, down)) return 0;
+
+    *left = down;
+    *right = mouse_right_down();
+    return 1;
+}
+
+void host_mouse_set(void*, int hide, int warp, float x, float y) { mod_mouse_request(hide, warp, x, y); }
+
 // Whole or not at all: a new file, then in the old one's place
 void host_save_data(void*, const char* mod, const char* text, size_t size) {
     const auto path = data_file(mod);
@@ -302,6 +317,8 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
     host.save_setting = host_save_setting;
     host.load_data = host_load_data;
     host.save_data = host_save_data;
+    host.mouse = host_mouse;
+    host.mouse_set = host_mouse_set;
     g_mods = mk_create(&host);
     for (const std::string& name : g_names) load_mod(name);
     std::thread(watch_files).detach();

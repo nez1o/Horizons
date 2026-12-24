@@ -18,6 +18,13 @@ declare game: {
     run: (f: (...any) -> ...any, ...any) -> ...any,
     scope: () -> Scope,
     settings: (list: { Setting }) -> { [string]: any },
+    -- the mouse on the 1280 x 720 touch screen: x, y, its hovering moves so far, left and right buttons down; nil
+    -- before it has a point
+    mouse: () -> (number?, number?, number?, boolean?, boolean?),
+    -- the pointer hidden over the window this frame (ask each frame to keep it hidden)
+    hideMouse: () -> (),
+    -- the pointer put at (x, y) of the 1280 x 720 touch screen
+    moveMouse: (x: number, y: number) -> (),
     data: { [any]: any },
     call: (address: Pointer, signature: string, ...any) -> any,
     hook: (address: Pointer, signature: string, f: (original: (...any) -> any, ...any) -> any) -> (),

@@ -185,6 +185,9 @@ void set_mouse_touch(bool down, float u, float v, bool hovers);
 // Its right button, down over the picture: only decorating mode reads it (acnh/edit_mouse.cpp, as R)
 void set_mouse_right(bool down, float u, float v);
 void mouse_wheel(float notches);  // its wheel turned, up positive: the list under it scrolls (acnh/pointer.cpp)
+// What a mod asked of the pointer (mod_mouse_request): `hide` while it was asked in the last few frames; `warp`: put
+// it at (u, v) across the window, once. Called by the window's thread, where SDL's cursor calls go.
+void take_mouse_request(bool& hide, bool& warp, float& u, float& v);
 // A finger on it (Android), one at a time; it hovers nothing. Touches reach the game in order, also several between two
 // of its samples (finger_queue.h): each its start, the last of its moves each frame, and its end. Not all do: one that
 // ended over half a second before the game could see it does not, all but one that ended in a stall do not, nor do
