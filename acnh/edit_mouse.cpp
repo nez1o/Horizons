@@ -28,6 +28,20 @@ constexpr uint64_t kLayerRenderer = 0x59e9268;     // agl::lyr::Renderer::sInsta
 constexpr uint64_t kProjectionVtable = 0x4a65608;  // sead::PerspectiveProjection's vptr (main+)
 constexpr uint64_t kWorldCurveOwner = 0x5131900;   // main+1564334 reads the bend from [[main+5131900]+0x78]
 
+// The player's own island outdoors: the game never edits there, a mod's island editor (Gyroid's) does, and brings its own
+// mouse. Its camera follows the cursor, which put under the pointer would run away with it. The field (its s16 id, 1 the
+// island) and the play mode, whose hash is Happy Home Paradise's while designing there on the same field.
+constexpr uint64_t kField = 0x4ab6298, kPlayMode = 0x4ac3a80;  // pointers to them (main+)
+constexpr uint32_t kHappyHomeParadise = 0xe820ff3d;
+
+bool on_own_island() {
+    const auto* field = *as<int16_t*>(kModuleBase + kField);
+    if (!field || *field != 1) return false;
+
+    const uint64_t mode = *as<uint64_t>(kModuleBase + kPlayMode);
+    return !mode || *as<uint32_t>(mode + 0x38) != kHappyHomeParadise;
+}
+
 MouseMode g_mode;
 EdgePush g_edge;
 
@@ -64,7 +78,7 @@ uint32_t house_room(CPU& c) {
 // Each frame of the interior editor (its state machine's update, main+13c3520; x0 the editor), before it runs
 void edit_frame(CPU& c) {
     const auto* e = as<InteriorEdit>(c.x[0]);
-    if (!e || e->mode < 3 || e->mode > 5) {
+    if (!e || e->mode < 3 || e->mode > 5 || on_own_island()) {
         // the fill and the clamp of this update may already be in a mode it enters: not with the last session's state
         g_mode.on = false, g_edge = {};
         return;

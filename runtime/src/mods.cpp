@@ -119,7 +119,7 @@ void run_original(void* user, mk_regs* regs) {
     set_args(call.c, *regs);
     call.c.x[8] = call.x8, call.c.x[30] = call.lr, call.c.x[31] = call.sp;
     try {
-        call_past_detour(call.c, call.address, call.fn);
+        call_under_detour(call.c, call.address, call.fn);
     } catch (...) {
         g_guest_exception = std::current_exception();
     }
