@@ -80,6 +80,12 @@ typedef struct mk_host {
     // nothing of it reaches the game. How far it moved since the last ask, in the touch screen's pixels. 0: the window
     // does not have it (yet, or without the focus). May be null: no mouse to capture here.
     int (*capture_mouse)(void* ctx, float* dx, float* dy, int* left, int* right);
+
+    // Whether the mouse's wheel is pressed (its middle button). May be null: never
+    int (*mouse_middle)(void* ctx);
+
+    // The pointer hidden for this frame, the mouse still the game's. May be null: no pointer to hide here
+    void (*hide_pointer)(void* ctx);
 } mk_host;
 
 MK_API mk_state* mk_create(const mk_host* host);  // copies *host, not what it points to

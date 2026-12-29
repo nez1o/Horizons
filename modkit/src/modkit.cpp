@@ -1130,7 +1130,7 @@ int setting_index(lua_State* L) {
     return 1;
 }
 
-// game.mouse(): x, y (the 1280 x 720 touch screen's), moves, left, right, wheel; nil before the mouse has a point
+// game.mouse(): x, y (the 1280 x 720 touch screen's), moves, left, right, wheel, middle; nil before the mouse has a point
 int game_mouse(lua_State* L) {
     mk_state* s = state(L);
     float x = 0, y = 0;
@@ -1147,7 +1147,15 @@ int game_mouse(lua_State* L) {
     lua_pushboolean(L, left);
     lua_pushboolean(L, right);
     lua_pushnumber(L, wheel);
-    return 6;
+    lua_pushboolean(L, s->host.mouse_middle && s->host.mouse_middle(s->host.ctx));
+    return 7;
+}
+
+// game.hidePointer(): the pointer hidden, as long as it is called each frame
+int game_hide_pointer(lua_State* L) {
+    mk_state* s = state(L);
+    s->host.hide_pointer(s->host.ctx);
+    return 0;
 }
 
 // game.captureMouse(): dx, dy since the last ask, left, right; nil while the window does not have the mouse
@@ -1503,6 +1511,7 @@ lua_State* new_thread(lua_State* L, Load* load, const std::string& file) {
     add("settings", game_settings);
     add("mouse", game_mouse);
     if (s->host.capture_mouse) add("captureMouse", game_capture_mouse);
+    if (s->host.hide_pointer) add("hidePointer", game_hide_pointer);
     push_u64(T, s->host.base);
     lua_setfield(T, -2, "base");
     lua_pushstring(T, s->host.version);

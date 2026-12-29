@@ -48,6 +48,7 @@ struct Scripted {
     bool move = false;       // M<x>x<y>: the mouse moves to that point
     int32_t tx = 0, ty = 0;
     float wheel = 0;         // W<notches>: the mouse's wheel, up positive
+    bool middle = false;     // Mid: the wheel pressed
 };
 
 std::vector<Scripted> parse_script(const std::string& s, uint64_t base) {
@@ -72,6 +73,7 @@ std::vector<Scripted> parse_script(const std::string& s, uint64_t base) {
             if (b == "RDown") sc.ry = -kStickMax;
             if (b.size() > 1 && b[0] == 'T' && std::sscanf(b.c_str() + 1, "%dx%d", &sc.tx, &sc.ty) == 2) sc.touch = true;
             if (b.size() > 1 && b[0] == 'M' && std::sscanf(b.c_str() + 1, "%dx%d", &sc.tx, &sc.ty) == 2) sc.move = true;
+            if (b == "Mid") sc.middle = true;
             if (b.size() > 1 && b[0] == 'W') sc.wheel = std::strtof(b.c_str() + 1, nullptr);
             v.push_back(sc);
         }
@@ -439,9 +441,11 @@ float g_box[4] = {0, 0, 1, 1};
 Touch g_mouse;
 bool g_mouse_tap = false;  // pressed since the last sample: a click shorter than a frame still touches once
 bool g_mouse_right = false;  // the right button down over the picture (set_mouse_right)
+bool g_mouse_middle = false;  // and the wheel pressed (set_mouse_middle)
 // The mouse captured for a mod (game.captureMouse): asked for up to this frame; held by the window now; how far it moved
 // since the mod last asked, in the touch screen's pixels; its buttons
 uint64_t g_capture_until = 0;
+uint64_t g_hide_until = 0;  // and the pointer hidden for one (game.hidePointer)
 bool g_captured = false, g_captured_left = false, g_captured_right = false;
 float g_captured_x = 0, g_captured_y = 0;
 // The mouse's point on the touch screen, not rounded and each move however small (for mods: mouse_point_exact)
@@ -453,6 +457,7 @@ struct Hover {
     uint64_t moves = 0;
 };
 Hover g_hover;
+bool g_hover_scripted = false;  // a script (input_script) moves it: its points are the exact ones too
 float g_wheel = 0;  // its wheel's notches since the last mouse_take_wheel, up positive
 double g_wheel_total = 0;  // all it ever turned (for mods: they see each notch, whoever takes it)
 uint64_t g_wheel_frame = 0;  // when the first of them came
@@ -615,6 +620,7 @@ bool mouse_take_hover(uint32_t& x, uint32_t& y) {
     for (const auto& s : moves)  // a scripted move counts once, on its frame
         if (s.frame >= scripted_until) {
             g_hover = {s.tx, s.ty, g_hover.moves + 1};
+            g_hover_scripted = true;
             scripted_until = s.frame + 1;
         }
     if (g_hover.moves == taken) return false;
@@ -681,10 +687,21 @@ bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down, double& 
     wheel = g_wheel_total;
     moves = g_hover.moves;
     down = g_mouse.down;
+    if (g_hover_scripted) {
+        x = float(g_hover.x), y = float(g_hover.y);
+        return true;
+    }
     if (!g_exact_seen) return false;
 
     x = g_exact_x, y = g_exact_y;
     return true;
+}
+
+// A mod's ask (modkit's game.hidePointer), each frame: the pointer is hidden for this frame and the next two; the
+// mouse stays the game's.
+void mod_hide_pointer() {
+    std::lock_guard lk(g_touch_lock);
+    g_hide_until = g_frame + 2;
 }
 
 // A mod's ask (modkit's game.captureMouse), each frame: the mouse is its own for this frame and the next two. How far it
@@ -702,6 +719,16 @@ bool mod_capture_mouse(float& dx, float& dy, bool& left, bool& right) {
 bool mouse_right_down() {
     std::lock_guard lk(g_touch_lock);
     return g_mouse_right;
+}
+
+bool mouse_middle_down() {
+    {
+        std::lock_guard lk(g_script_lock);
+        for (const auto& s : script())
+            if (s.middle && s.frame <= g_frame && s.frame + kWheelFrames >= g_frame) return true;
+    }
+    std::lock_guard lk(g_touch_lock);
+    return g_mouse_middle;
 }
 
 void hid_hold_until(uint64_t buttons, uint64_t last_frame) {
@@ -865,6 +892,11 @@ bool touch_point(float u, float v, int32_t& px, int32_t& py) {
 }
 }  // namespace
 
+void set_mouse_middle(bool down) {
+    std::lock_guard lk(g_touch_lock);
+    g_mouse_middle = down;
+}
+
 void set_mouse_right(bool down, float u, float v) {
     std::lock_guard lk(g_touch_lock);
     int32_t px, py;
@@ -936,6 +968,11 @@ void finger_tap(float u, float v) {
 void fingers_clear() {
     std::lock_guard lk(g_touch_lock);
     g_fingers.clear();
+}
+
+bool mouse_hide_wanted() {
+    std::lock_guard lk(g_touch_lock);
+    return g_frame <= g_hide_until;
 }
 
 bool mouse_capture_wanted() {

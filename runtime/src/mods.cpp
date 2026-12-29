@@ -30,6 +30,8 @@ namespace nx {
 
 bool mouse_point_exact(float& x, float& y, uint64_t& moves, bool& down, double& wheel);  // hle_hid.cpp
 bool mouse_right_down();                                                                 // hle_hid.cpp
+void mod_hide_pointer();                                                                 // hle_hid.cpp
+bool mouse_middle_down();                                                                // hle_hid.cpp
 bool mod_capture_mouse(float& dx, float& dy, bool& left, bool& right);                   // hle_hid.cpp
 
 namespace {
@@ -183,6 +185,10 @@ int host_mouse(void*, float* x, float* y, uint64_t* moves, int* left, int* right
     return 1;
 }
 
+int host_mouse_middle(void*) { return mouse_middle_down(); }
+
+[[maybe_unused]] void host_hide_pointer(void*) { mod_hide_pointer(); }
+
 [[maybe_unused]] int host_capture_mouse(void*, float* dx, float* dy, int* left, int* right) {
     bool l = false, r = false;
     if (!mod_capture_mouse(*dx, *dy, l, r)) return 0;
@@ -324,8 +330,10 @@ void mods_load(const char* version, uint64_t base, const mk_lib* libs, size_t li
     host.load_data = host_load_data;
     host.save_data = host_save_data;
     host.mouse = host_mouse;
+    host.mouse_middle = host_mouse_middle;
 #ifdef _WIN32  // platform_sdl.cpp; the Mac and Linux windows do not capture it yet
     host.capture_mouse = host_capture_mouse;
+    host.hide_pointer = host_hide_pointer;
 #endif
     g_mods = mk_create(&host);
     for (const std::string& name : g_names) load_mod(name);

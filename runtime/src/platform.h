@@ -184,10 +184,12 @@ void rumble(float low_freq, float high_freq, uint32_t duration_ms, int player = 
 void set_mouse_touch(bool down, float u, float v, bool hovers);
 // Its right button, down over the picture: only decorating mode reads it (acnh/edit_mouse.cpp, as R)
 void set_mouse_right(bool down, float u, float v);
+void set_mouse_middle(bool down);  // the wheel pressed, for mods (game.mouse)
 void mouse_wheel(float notches);  // its wheel turned, up positive: the list under it scrolls (acnh/pointer.cpp)
 // The mouse captured for a mod (mod_capture_mouse): whether one asked in the last few frames; and, from the window's
 // thread, whether the window has it, how far it moved since the last call (across the window, 0..1) and its buttons.
 bool mouse_capture_wanted();
+bool mouse_hide_wanted();  // a mod shows the pointer itself (game.hidePointer), asked in the last few frames
 void set_mouse_captured(bool captured, float du, float dv, bool left, bool right);
 // A finger on it (Android), one at a time; it hovers nothing. Touches reach the game in order, also several between two
 // of its samples (finger_queue.h): each its start, the last of its moves each frame, and its end. Not all do: one that

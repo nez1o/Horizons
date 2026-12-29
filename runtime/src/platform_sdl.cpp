@@ -480,9 +480,11 @@ static void sample_input() {
         }
         nx::plat::set_mouse_captured(captured, captured ? dx / float(ww) : 0, captured ? dy / float(wh) : 0,
                                      fresh_buttons && (mb & SDL_BUTTON_LMASK), fresh_buttons && (mb & SDL_BUTTON_RMASK));
-        hide_mouse_for_pad(opt.hide_mouse && focus, pads_held, mx, my, mb);
+        hide_mouse_for_pad(opt.hide_mouse && focus, pads_held, mx, my, mb,
+                           focus && !ui && !nx::ui::ui_wants_mouse() && nx::plat::mouse_hide_wanted());
         const bool taken = ui || captured;  // the game's own touch, hover and decorating mouse rest meanwhile
         nx::plat::set_mouse_touch(!taken && !nx::ui::ui_wants_mouse() && focus && (mb & SDL_BUTTON_LMASK) && ww > 0 && wh > 0, mx / float(ww), my / float(wh), !taken);
+        nx::plat::set_mouse_middle(!taken && !nx::ui::ui_wants_mouse() && focus && (mb & SDL_BUTTON_MMASK));
         nx::plat::set_mouse_right(!taken && !nx::ui::ui_wants_mouse() && focus && (mb & SDL_BUTTON_RMASK) && ww > 0 && wh > 0,
                                   mx / float(ww), my / float(wh));
     }
